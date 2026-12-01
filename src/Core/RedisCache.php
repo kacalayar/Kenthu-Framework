@@ -69,11 +69,11 @@ final class RedisCache implements CacheInterface
 
     public function increment(string $key, int $ttlSeconds = 60): int
     {
-        $count = (int) $this->command('INCR', $key);
-        if ($count === 1 && $ttlSeconds > 0) {
-            $this->command('EXPIRE', $key, (string) $ttlSeconds);
-        }
-        return $count;
+        $lua = "local c = redis.call('INCR', KEYS[1])\n"
+            . "if c == 1 and tonumber(ARGV[1]) > 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end\n"
+            . 'return c';
+
+        return (int) $this->command('EVAL', $lua, '1', $key, (string) $ttlSeconds);
     }
 
     /** Encode arguments as a RESP2 array frame. */

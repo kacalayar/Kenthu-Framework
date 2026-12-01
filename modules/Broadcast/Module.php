@@ -19,7 +19,15 @@ final class Module
         $app->router->get('/broadcast/events', function (Request $req) use ($app): Response {
             $channel = (string) ($req->input('channel', 'public'));
             $cache = $app->container->make(CacheInterface::class);
-            $events = $cache->get("broadcast:{$channel}", []);
+            $latest = (int) $cache->get("broadcast:{$channel}:seq", 0);
+            $events = [];
+
+            for ($i = max(1, $latest - 19); $i <= $latest; $i++) {
+                $item = $cache->get("broadcast:{$channel}:{$i}");
+                if (is_array($item)) {
+                    $events[] = $item;
+                }
+            }
 
             return new Response(
                 "event: message\ndata: " . json_encode($events, JSON_THROW_ON_ERROR) . "\n\n",
@@ -31,12 +39,11 @@ final class Module
 
     public static function publish(CacheInterface $cache, string $channel, string $event, mixed $data): void
     {
-        $key = "broadcast:{$channel}";
-        $events = $cache->get($key, []);
-        if (!is_array($events)) {
-            $events = [];
-        }
-        $events[] = ['event' => $event, 'data' => $data, 'at' => gmdate('c')];
-        $cache->put($key, array_slice($events, -20), 300);
+        $seq = $cache->increment("broadcast:{$channel}:seq", 300);
+        $cache->put(
+            "broadcast:{$channel}:{$seq}",
+            ['event' => $event, 'data' => $data, 'at' => gmdate('c')],
+            300
+        );
     }
 }

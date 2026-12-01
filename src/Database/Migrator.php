@@ -37,11 +37,13 @@ final class Migrator
                 throw new RuntimeException("Migration [{$name}] must return an array with an 'up' callable.");
             }
 
-            $pdo = $this->connection->pdo();
-            $migration['up']($pdo);
+            $this->connection->transaction(function (Connection $conn) use ($migration, $name): void {
+                $pdo = $conn->pdo();
+                $migration['up']($pdo);
 
-            $stmt = $pdo->prepare('INSERT INTO migrations (migration, ran_at) VALUES (?, ?)');
-            $stmt->execute([$name, gmdate('c')]);
+                $stmt = $pdo->prepare('INSERT INTO migrations (migration, ran_at) VALUES (?, ?)');
+                $stmt->execute([$name, gmdate('c')]);
+            });
             $executed[] = $name;
         }
 
@@ -77,7 +79,7 @@ final class Migrator
     private function ensureTable(): void
     {
         $this->connection->pdo()->exec(
-            'CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration VARCHAR(255) NOT NULL, ran_at VARCHAR(64) NOT NULL)'
+            'CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration VARCHAR(255) NOT NULL UNIQUE, ran_at VARCHAR(64) NOT NULL)'
         );
     }
 
