@@ -1,0 +1,14 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Kenthu\Console\Cli;
+use Kenthu\Core\Application;
+
+$app = new Application(dirname(__DIR__));
+$cli = new Cli($app);
+
+exit($cli->run($argv));

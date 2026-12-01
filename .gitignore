@@ -1,0 +1,12 @@
+/vendor/
+/node_modules/
+/public/build/
+/storage/*.sqlite
+/public/storage/
+/storage/logs/*.log
+/storage/cache/
+/storage/views/
+.env
+.phpunit.cache/
+.DS_Store
+Thumbs.db
