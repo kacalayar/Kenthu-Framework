@@ -10,6 +10,7 @@ use Kenthu\Core\Config;
 use Kenthu\Core\ExceptionHandler;
 use Kenthu\Database\Connection;
 use Kenthu\Http\DebugBarMiddleware;
+use Kenthu\Http\HttpClient;
 use Kenthu\Http\Request;
 use Kenthu\Http\Response;
 use Modules\Telescope\Module as TelescopeModule;
@@ -87,5 +88,21 @@ final class SecurityHardeningTest extends TestCase
         $this->assertSame('SAMEORIGIN', $res->headers()['X-Frame-Options'] ?? null);
         $this->assertSame('nosniff', $res->headers()['X-Content-Type-Options'] ?? null);
         $this->assertSame('strict-origin-when-cross-origin', $res->headers()['Referrer-Policy'] ?? null);
+    }
+
+    public function testHttpClientBlocksPrivateAndMetadataIpsWhenEnabled(): void
+    {
+        $client = new HttpClient(timeoutSeconds: 2, blockPrivateIps: true);
+
+        foreach (['http://127.0.0.1/admin', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'file:///etc/passwd'] as $url) {
+            try {
+                $client->get($url);
+                $this->fail("Expected SSRF block for [{$url}].");
+            } catch (RuntimeException $e) {
+                $this->assertTrue(
+                    str_contains($e->getMessage(), 'SSRF blocked') || str_contains($e->getMessage(), 'Invalid HTTP URL')
+                );
+            }
+        }
     }
 }

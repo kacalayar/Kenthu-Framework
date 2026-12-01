@@ -12,7 +12,8 @@ use RuntimeException;
 final class HttpClient
 {
     public function __construct(
-        private readonly int $timeoutSeconds = 5
+        private readonly int $timeoutSeconds = 5,
+        private readonly bool $blockPrivateIps = false
     ) {
     }
 
@@ -46,6 +47,10 @@ final class HttpClient
             throw new RuntimeException("Invalid HTTP URL: {$url}");
         }
 
+        if ($this->blockPrivateIps) {
+            $this->assertPublicHost($url);
+        }
+
         $headerLines = ['Accept: application/json'];
         $body = '';
 
@@ -65,6 +70,7 @@ final class HttpClient
                 'content' => $body,
                 'timeout' => $this->timeoutSeconds,
                 'ignore_errors' => true,
+                'follow_location' => $this->blockPrivateIps ? 0 : 1,
             ],
         ]);
 
@@ -85,5 +91,27 @@ final class HttpClient
             'body' => $responseBody,
             'json' => json_last_error() === JSON_ERROR_NONE ? $decoded : null,
         ];
+    }
+
+    private function assertPublicHost(string $url): void
+    {
+        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
+        if ($host === '') {
+            throw new RuntimeException("Invalid host in URL: {$url}");
+        }
+
+        $ips = filter_var($host, FILTER_VALIDATE_IP) !== false
+            ? [$host]
+            : (gethostbynamel($host) ?: []);
+
+        if ($ips === []) {
+            throw new RuntimeException("Unable to resolve host [{$host}].");
+        }
+
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                throw new RuntimeException("SSRF blocked: private or reserved IP [{$ip}].", 403);
+            }
+        }
     }
 }
