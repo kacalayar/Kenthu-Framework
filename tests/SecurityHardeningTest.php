@@ -78,4 +78,14 @@ final class SecurityHardeningTest extends TestCase
         @rmdir($dir . '/config');
         @rmdir($dir);
     }
+
+    public function testSecurityHeadersArePresentOnResponses(): void
+    {
+        $app = new Application(dirname(__DIR__));
+        $res = $app->handle(new Request('GET', '/'));
+
+        $this->assertSame('SAMEORIGIN', $res->headers()['X-Frame-Options'] ?? null);
+        $this->assertSame('nosniff', $res->headers()['X-Content-Type-Options'] ?? null);
+        $this->assertSame('strict-origin-when-cross-origin', $res->headers()['Referrer-Policy'] ?? null);
+    }
 }

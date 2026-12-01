@@ -19,6 +19,7 @@ use Kenthu\Http\MiddlewareInterface;
 use Kenthu\Http\Request;
 use Kenthu\Http\Response;
 use Kenthu\Http\Router;
+use Kenthu\Http\SecurityHeadersMiddleware;
 use Kenthu\Http\Session;
 use Kenthu\View\View;
 use Throwable;
@@ -35,6 +36,7 @@ final class Application
     /** @var list<class-string<MiddlewareInterface>> */
     private array $globalMiddleware = [
         CorsMiddleware::class,
+        SecurityHeadersMiddleware::class,
         CsrfMiddleware::class,
         DebugBarMiddleware::class,
     ];
