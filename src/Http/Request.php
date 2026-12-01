@@ -87,7 +87,7 @@ final class Request
     public function withRouteParams(array $params): self
     {
         $clone = clone $this;
-        $clone->routeParams = $params;
+        $clone->routeParams = array_merge($this->routeParams, $params);
         return $clone;
     }
 

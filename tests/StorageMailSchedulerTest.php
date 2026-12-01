@@ -76,4 +76,25 @@ PHP
         @unlink($dir . '/UsersSeeder.php');
         @rmdir($dir);
     }
+
+    public function testMailerRejectsHeaderInjectionAndStorageValidatesUploads(): void
+    {
+        $mailer = new Mailer('log');
+        try {
+            $mailer->send('dev@kenthu.test', "Hi\r\nBcc: evil@test.com", 'body');
+            $this->fail('Expected RuntimeException for CRLF in subject.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('newline', $e->getMessage());
+        }
+
+        $dir = sys_get_temp_dir() . '/kenthu_up_' . uniqid();
+        $storage = new Storage($dir);
+        try {
+            $storage->saveUpload(['name' => 'shell.php', 'tmp_name' => '/tmp/x', 'size' => 10, 'error' => UPLOAD_ERR_OK]);
+            $this->fail('Expected RuntimeException for disallowed extension.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Disallowed file extension', $e->getMessage());
+        }
+        @rmdir($dir);
+    }
 }

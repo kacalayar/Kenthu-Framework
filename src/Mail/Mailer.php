@@ -26,6 +26,9 @@ final class Mailer
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
             throw new RuntimeException("Invalid recipient email [{$to}].");
         }
+        if (preg_match('/[\r\n]/', $subject . $to . $this->fromAddress) === 1) {
+            throw new RuntimeException('Email headers cannot contain newline characters.');
+        }
 
         if ($this->driver === 'log') {
             $this->logger?->info('mail.sent', [
@@ -44,13 +47,16 @@ final class Mailer
                 throw new RuntimeException("SMTP connection failed: {$errstr}", $errno);
             }
 
+            fgets($sock); // Read initial SMTP server banner
+            $safeBody = preg_replace('/^\./m', '..', str_replace("\r\n", "\n", $body)) ?? $body;
+            $safeBody = str_replace("\n", "\r\n", $safeBody);
             $contentType = $isHtml ? 'text/html' : 'text/plain';
             $commands = [
                 "HELO localhost\r\n",
                 "MAIL FROM:<{$this->fromAddress}>\r\n",
                 "RCPT TO:<{$to}>\r\n",
                 "DATA\r\n",
-                "From: {$this->fromAddress}\r\nTo: {$to}\r\nSubject: {$subject}\r\nContent-Type: {$contentType}; charset=UTF-8\r\n\r\n{$body}\r\n.\r\n",
+                "From: {$this->fromAddress}\r\nTo: {$to}\r\nSubject: {$subject}\r\nContent-Type: {$contentType}; charset=UTF-8\r\n\r\n{$safeBody}\r\n.\r\n",
                 "QUIT\r\n",
             ];
             foreach ($commands as $cmd) {

@@ -74,6 +74,8 @@ final class EventCacheQueueTest extends TestCase
         $cache = new DatabaseCache($db);
         $cache->put('rate:10.0.0.1', ['count' => 3], 60);
         $this->assertSame(['count' => 3], $cache->get('rate:10.0.0.1'));
+        $this->assertSame(1, $cache->increment('atomic:key', 60));
+        $this->assertSame(2, $cache->increment('atomic:key', 60));
 
         $queue = new Queue($db, new Container());
         $queue->push(DummyJob::class, ['email' => 'locked@test']);

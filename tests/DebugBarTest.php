@@ -22,10 +22,11 @@ final class DebugBarTest extends TestCase
         $res = $mw->handle(new Request('GET', '/'), function () use ($db): Response {
             $db->pdo()->exec('CREATE TABLE t (id INT)');
             $db->table('t')->get();
-            return Response::html('<html><body><h1>Hi</h1></body></html>');
+            return Response::html('<html><body><script>var x="</body>";</script><h1>Hi</h1></body></html>');
         });
 
-        $this->assertStringContainsString('id="kenthu-debugbar"', $res->body);
+        $this->assertSame(1, substr_count($res->body, 'id="kenthu-debugbar"'));
+        $this->assertStringContainsString('<script>var x="</body>";</script>', $res->body);
         $this->assertStringContainsString('SQL: <b>1</b>', $res->body);
         $this->cleanupDir($dir);
     }

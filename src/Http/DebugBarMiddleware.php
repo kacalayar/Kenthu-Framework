@@ -33,7 +33,8 @@ final class DebugBarMiddleware implements MiddlewareInterface
         $elapsedMs = round((hrtime(true) - $start) / 1_000_000, 2);
 
         $contentType = $response->headers()['Content-Type'] ?? '';
-        if (!str_contains($contentType, 'text/html') || !str_contains($response->body, '</body>')) {
+        $pos = strrpos($response->body, '</body>');
+        if (!str_contains($contentType, 'text/html') || $pos === false) {
             return $response;
         }
 
@@ -41,7 +42,7 @@ final class DebugBarMiddleware implements MiddlewareInterface
         $memoryMb = round(memory_get_peak_usage(true) / 1048576, 2);
         $bar = $this->renderBar($request, $response, $elapsedMs, $memoryMb, $queries);
 
-        $updatedBody = str_replace('</body>', $bar . "\n</body>", $response->body);
+        $updatedBody = substr_replace($response->body, $bar . "\n</body>", $pos, 7);
         return new Response($updatedBody, $response->status, $response->headers());
     }
 

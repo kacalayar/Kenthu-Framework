@@ -13,4 +13,6 @@ interface CacheInterface
     public function remember(string $key, int $ttlSeconds, callable $callback): mixed;
 
     public function forget(string $key): void;
+
+    public function increment(string $key, int $ttlSeconds = 60): int;
 }

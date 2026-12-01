@@ -65,6 +65,35 @@ final class Cache implements CacheInterface
         @unlink($this->path($key));
     }
 
+    public function increment(string $key, int $ttlSeconds = 60): int
+    {
+        $path = $this->path($key);
+        $fp = fopen($path, 'c+');
+        if ($fp === false) {
+            return 1;
+        }
+
+        flock($fp, LOCK_EX);
+        try {
+            $raw = stream_get_contents($fp);
+            $data = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
+            $now = time();
+
+            $expired = !is_array($data) || ($data['expires_at'] !== null && $now > (int) $data['expires_at']);
+            $count = $expired ? 1 : ((int) $data['value']) + 1;
+            $expiresAt = $expired ? $now + $ttlSeconds : $data['expires_at'];
+
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode(['expires_at' => $expiresAt, 'value' => $count], JSON_THROW_ON_ERROR));
+            fflush($fp);
+            return $count;
+        } finally {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
+    }
+
     private function path(string $key): string
     {
         return rtrim($this->directory, '/\\') . '/' . hash('sha256', $key) . '.json';

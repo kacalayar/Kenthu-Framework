@@ -6,7 +6,7 @@ return [
     'name' => env('APP_NAME', 'Kenthu Framework'),
     'env' => env('APP_ENV', 'local'),
     'debug' => filter_var(env('APP_DEBUG', false), FILTER_VALIDATE_BOOL),
-    'key' => env('APP_KEY', 'kenthu-dev-secret-change-in-prod'),
+    'key' => env('APP_KEY', ''),
     'url' => env('APP_URL', 'http://127.0.0.1:8000'),
 
     'database' => [

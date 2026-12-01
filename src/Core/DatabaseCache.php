@@ -40,12 +40,14 @@ final class DatabaseCache implements CacheInterface
         $expiresAt = $ttlSeconds === null ? null : time() + $ttlSeconds;
         $encoded = json_encode($value, JSON_THROW_ON_ERROR);
 
-        $pdo = $this->connection->pdo();
-        $del = $pdo->prepare('DELETE FROM cache WHERE cache_key = ?');
-        $del->execute([$key]);
+        $this->connection->transaction(function (Connection $conn) use ($key, $encoded, $expiresAt): void {
+            $pdo = $conn->pdo();
+            $del = $pdo->prepare('DELETE FROM cache WHERE cache_key = ?');
+            $del->execute([$key]);
 
-        $ins = $pdo->prepare('INSERT INTO cache (cache_key, value, expires_at) VALUES (?, ?, ?)');
-        $ins->execute([$key, $encoded, $expiresAt]);
+            $ins = $pdo->prepare('INSERT INTO cache (cache_key, value, expires_at) VALUES (?, ?, ?)');
+            $ins->execute([$key, $encoded, $expiresAt]);
+        });
     }
 
     public function remember(string $key, int $ttlSeconds, callable $callback): mixed
@@ -66,6 +68,28 @@ final class DatabaseCache implements CacheInterface
         $this->ensureTable();
         $stmt = $this->connection->pdo()->prepare('DELETE FROM cache WHERE cache_key = ?');
         $stmt->execute([$key]);
+    }
+
+    public function increment(string $key, int $ttlSeconds = 60): int
+    {
+        $this->ensureTable();
+        return (int) $this->connection->transaction(function (Connection $conn) use ($key, $ttlSeconds): int {
+            $pdo = $conn->pdo();
+            $stmt = $pdo->prepare('SELECT value, expires_at FROM cache WHERE cache_key = ?');
+            $stmt->execute([$key]);
+            $row = $stmt->fetch();
+            $now = time();
+
+            $expired = !is_array($row) || ($row['expires_at'] !== null && $now > (int) $row['expires_at']);
+            $count = $expired ? 1 : ((int) json_decode((string) $row['value'], true)) + 1;
+            $expiresAt = $expired ? $now + $ttlSeconds : (int) $row['expires_at'];
+
+            $pdo->prepare('DELETE FROM cache WHERE cache_key = ?')->execute([$key]);
+            $pdo->prepare('INSERT INTO cache (cache_key, value, expires_at) VALUES (?, ?, ?)')
+                ->execute([$key, json_encode($count, JSON_THROW_ON_ERROR), $expiresAt]);
+
+            return $count;
+        });
     }
 
     private function ensureTable(): void

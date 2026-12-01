@@ -67,6 +67,15 @@ final class RedisCache implements CacheInterface
         $this->command('DEL', $key);
     }
 
+    public function increment(string $key, int $ttlSeconds = 60): int
+    {
+        $count = (int) $this->command('INCR', $key);
+        if ($count === 1 && $ttlSeconds > 0) {
+            $this->command('EXPIRE', $key, (string) $ttlSeconds);
+        }
+        return $count;
+    }
+
     /** Encode arguments as a RESP2 array frame. */
     public static function encodeCommand(string ...$args): string
     {
