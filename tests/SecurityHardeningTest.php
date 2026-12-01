@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Kenthu\Auth\Jwt;
+use Kenthu\Core\Application;
+use Kenthu\Core\Config;
+use Kenthu\Core\ExceptionHandler;
+use Kenthu\Database\Connection;
+use Kenthu\Http\DebugBarMiddleware;
+use Kenthu\Http\Request;
+use Kenthu\Http\Response;
+use Modules\Telescope\Module as TelescopeModule;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class SecurityHardeningTest extends TestCase
+{
+    public function testExceptionHandlerHidesDetailsWhenDebugIsFalse(): void
+    {
+        $handler = new ExceptionHandler(debug: false);
+        $secretError = new RuntimeException('SQLSTATE[28000]: secret_db_password');
+
+        $jsonRes = $handler->handle($secretError, new Request('GET', '/api/orders'));
+        $this->assertSame(500, $jsonRes->status);
+        $this->assertStringNotContainsString('secret_db_password', $jsonRes->body);
+        $this->assertStringContainsString('Internal Server Error', $jsonRes->body);
+
+        $htmlRes = $handler->handle($secretError, new Request('GET', '/dashboard'));
+        $this->assertSame(500, $htmlRes->status);
+        $this->assertStringNotContainsString('secret_db_password', $htmlRes->body);
+    }
+
+    public function testJwtRejectsExpiredToken(): void
+    {
+        $expired = Jwt::encode(['sub' => 'u-1'], 'secret-key', -10);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(401);
+        Jwt::decode($expired, 'secret-key');
+    }
+
+    public function testDebugBarEscapesXssInRequestPath(): void
+    {
+        $dir = sys_get_temp_dir() . '/kenthu_xss_' . uniqid();
+        mkdir($dir . '/config', 0775, true);
+        file_put_contents($dir . '/config/app.php', "<?php return ['debug' => true, 'env' => 'local'];");
+
+        $mw = new DebugBarMiddleware(new Config($dir), new Connection(['driver' => 'sqlite', 'database' => ':memory:']));
+        $res = $mw->handle(
+            new Request('GET', '/<script>alert(1)</script>'),
+            fn () => Response::html('<html><body>ok</body></html>')
+        );
+
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $res->body);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $res->body);
+
+        @unlink($dir . '/config/app.php');
+        @rmdir($dir . '/config');
+        @rmdir($dir);
+    }
+
+    public function testTelescopeIsBlockedInProduction(): void
+    {
+        $dir = sys_get_temp_dir() . '/kenthu_prod_' . uniqid();
+        mkdir($dir . '/config', 0775, true);
+        file_put_contents($dir . '/config/app.php', "<?php return ['env' => 'production', 'debug' => false];");
+
+        $app = new Application($dir);
+        (new TelescopeModule())->register($app);
+
+        $res = $app->handle(new Request('GET', '/telescope'));
+        $this->assertSame(403, $res->status);
+
+        @unlink($dir . '/config/app.php');
+        @rmdir($dir . '/config');
+        @rmdir($dir);
+    }
+}
