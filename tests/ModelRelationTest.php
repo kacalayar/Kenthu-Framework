@@ -108,6 +108,12 @@ final class ModelRelationTest extends TestCase
         $this->assertTrue($acc->delete());
         $this->assertNull(TestAccount::find($acc->id));
         $this->assertNotNull(TestAccount::withTrashed()->where('id', '=', $acc->id)->first());
+
+        // Restore brings it back, forceDelete removes permanently
+        $this->assertTrue($acc->restore());
+        $this->assertNotNull(TestAccount::find($acc->id));
+        $this->assertTrue($acc->forceDelete());
+        $this->assertNull(TestAccount::withTrashed()->where('id', '=', $acc->id)->first());
     }
 }
 

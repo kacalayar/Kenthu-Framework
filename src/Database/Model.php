@@ -148,6 +148,29 @@ abstract class Model implements JsonSerializable
         return self::connection()->table(static::tableName())->where($pk, '=', $id)->delete() > 0;
     }
 
+    public function restore(): bool
+    {
+        $pk = static::$primaryKey;
+        $id = $this->attributes[$pk] ?? null;
+        if (!static::$softDeletes || $id === null) {
+            return false;
+        }
+
+        $this->attributes['deleted_at'] = null;
+        return self::connection()->table(static::tableName())->where($pk, '=', $id)->update(['deleted_at' => null]) > 0;
+    }
+
+    public function forceDelete(): bool
+    {
+        $pk = static::$primaryKey;
+        $id = $this->attributes[$pk] ?? null;
+        if ($id === null) {
+            return false;
+        }
+
+        return self::connection()->table(static::tableName())->where($pk, '=', $id)->delete() > 0;
+    }
+
     public function __set(string $key, mixed $value): void
     {
         $this->attributes[$key] = $value;
