@@ -14,6 +14,11 @@ abstract class Model implements JsonSerializable
 {
     protected static string $table = '';
     protected static string $primaryKey = 'id';
+    protected static bool $timestamps = false;
+    protected static bool $softDeletes = false;
+
+    /** @var list<string> */
+    protected array $hidden = [];
 
     /** @var (callable(): Connection)|null */
     private static $connectionResolver = null;
@@ -55,6 +60,15 @@ abstract class Model implements JsonSerializable
 
     public static function query(): ModelQuery
     {
+        $builder = self::connection()->table(static::tableName());
+        if (static::$softDeletes) {
+            $builder->whereNull('deleted_at');
+        }
+        return new ModelQuery(static::class, $builder);
+    }
+
+    public static function withTrashed(): ModelQuery
+    {
         return new ModelQuery(static::class, self::connection()->table(static::tableName()));
     }
 
@@ -82,8 +96,61 @@ abstract class Model implements JsonSerializable
     /** @param array<string, mixed> $data */
     public static function create(array $data): static
     {
+        if (static::$timestamps) {
+            $now = gmdate('c');
+            $data['created_at'] ??= $now;
+            $data['updated_at'] ??= $now;
+        }
         $id = self::connection()->table(static::tableName())->insert($data);
         return static::find($id) ?? new static(array_merge([static::$primaryKey => $id], $data));
+    }
+
+    public function save(): bool
+    {
+        $pk = static::$primaryKey;
+        $data = $this->attributes;
+
+        if (static::$timestamps) {
+            $now = gmdate('c');
+            $data['updated_at'] = $now;
+            $this->attributes['updated_at'] = $now;
+            if (!isset($data[$pk])) {
+                $data['created_at'] ??= $now;
+                $this->attributes['created_at'] = $data['created_at'];
+            }
+        }
+
+        if (isset($data[$pk])) {
+            $id = $data[$pk];
+            unset($data[$pk]);
+            return self::connection()->table(static::tableName())->where($pk, '=', $id)->update($data) >= 0;
+        }
+
+        $id = self::connection()->table(static::tableName())->insert($data);
+        $this->attributes[$pk] = $id;
+        return true;
+    }
+
+    public function delete(): bool
+    {
+        $pk = static::$primaryKey;
+        $id = $this->attributes[$pk] ?? null;
+        if ($id === null) {
+            return false;
+        }
+
+        if (static::$softDeletes) {
+            $now = gmdate('c');
+            $this->attributes['deleted_at'] = $now;
+            return self::connection()->table(static::tableName())->where($pk, '=', $id)->update(['deleted_at' => $now]) > 0;
+        }
+
+        return self::connection()->table(static::tableName())->where($pk, '=', $id)->delete() > 0;
+    }
+
+    public function __set(string $key, mixed $value): void
+    {
+        $this->attributes[$key] = $value;
     }
 
     /** @return array{type: string, model: class-string<Model>, foreignKey: string, ownerKey: string} */
@@ -175,6 +242,9 @@ abstract class Model implements JsonSerializable
     public function toArray(): array
     {
         $out = $this->attributes;
+        foreach ($this->hidden as $key) {
+            unset($out[$key]);
+        }
         foreach ($this->relations as $name => $rel) {
             if ($rel instanceof self) {
                 $out[$name] = $rel->toArray();

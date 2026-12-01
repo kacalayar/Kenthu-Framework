@@ -10,6 +10,7 @@ use Kenthu\Database\Model;
 use Kenthu\Facades\Facade;
 use Kenthu\Mail\Mailer;
 use Kenthu\Queue\Queue;
+use Kenthu\Security\Gate;
 use Kenthu\Storage\Storage;
 use Kenthu\Http\CorsMiddleware;
 use Kenthu\Http\CsrfMiddleware;
@@ -77,6 +78,8 @@ final class Application
         $this->container->singleton(Storage::class, fn () => new Storage($this->basePath . '/storage/app'));
         $this->container->singleton(Mailer::class, fn () => new Mailer(logger: $this->container->make(Logger::class)));
         $this->container->singleton(Scheduler::class, fn () => new Scheduler());
+        $this->container->singleton(Gate::class, fn () => new Gate());
+        $this->container->singleton(Translator::class, fn () => new Translator($this->basePath . '/lang', (string) $this->config->get('app.locale', 'en')));
         Model::setConnectionResolver(fn (): Connection => $this->container->make(Connection::class));
         $this->container->singleton(CorsMiddleware::class, fn () => new CorsMiddleware($this->config->get('app.cors', [])));
 

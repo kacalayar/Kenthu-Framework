@@ -39,6 +39,7 @@ Buka `http://127.0.0.1:8000` di browser, atau cek endpoint microservice `/health
 | Arsitektur Modular | [05-modular-architecture.md](docs/en/05-modular-architecture.md) | [05-modular-architecture.md](docs/id/05-modular-architecture.md) |
 | Microservice & Multi-Node | [06-microservices.md](docs/en/06-microservices.md) | [06-microservices.md](docs/id/06-microservices.md) |
 | Testing, Template & Vite | [07-testing-and-vite.md](docs/en/07-testing-and-vite.md) | [07-testing-and-vite.md](docs/id/07-testing-and-vite.md) |
+| OAuth2 & Ekstensi | [08-oauth-and-extensions.md](docs/en/08-oauth-and-extensions.md) | [08-oauth-and-extensions.md](docs/id/08-oauth-and-extensions.md) |
 
 ## Lisensi
 

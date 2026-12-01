@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Kenthu\Core\Config;
+use Kenthu\Core\Translator;
 use Kenthu\Http\Session;
 use Kenthu\View\View;
 
@@ -33,5 +34,17 @@ if (!function_exists('csrf_token')) {
     function csrf_token(): string
     {
         return (new Session())->token();
+    }
+}
+
+if (!function_exists('__')) {
+    /** @param array<string, string|int> $replace */
+    function __(string $key, array $replace = [], ?Translator $translator = null): string
+    {
+        static $defaultTranslator = null;
+        if ($translator !== null) {
+            $defaultTranslator = $translator;
+        }
+        return ($defaultTranslator ?? new Translator(dirname(__DIR__) . '/lang'))->get($key, $replace);
     }
 }

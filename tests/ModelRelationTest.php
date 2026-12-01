@@ -90,6 +90,33 @@ final class ModelRelationTest extends TestCase
         $alice->roles()->sync([$viewerRole->id, $adminRole->id]);
         $this->assertCount(2, $alice->roles()->get());
     }
+
+    public function testSaveHiddenTimestampsAndSoftDeletes(): void
+    {
+        $this->db->pdo()->exec('CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, password TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
+
+        $acc = new TestAccount(['email' => 'a@b.test', 'password' => 'hashed']);
+        $acc->save();
+        $this->assertNotNull($acc->created_at);
+
+        // $hidden hides password in toArray()
+        $arr = $acc->toArray();
+        $this->assertArrayNotHasKey('password', $arr);
+        $this->assertSame('a@b.test', $arr['email']);
+
+        // Soft delete hides from default query, visible via withTrashed()
+        $this->assertTrue($acc->delete());
+        $this->assertNull(TestAccount::find($acc->id));
+        $this->assertNotNull(TestAccount::withTrashed()->where('id', '=', $acc->id)->first());
+    }
+}
+
+final class TestAccount extends Model
+{
+    protected static string $table = 'accounts';
+    protected static bool $timestamps = true;
+    protected static bool $softDeletes = true;
+    protected array $hidden = ['password'];
 }
 
 final class TestUser extends Model
