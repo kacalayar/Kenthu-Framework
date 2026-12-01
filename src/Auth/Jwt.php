@@ -31,12 +31,21 @@ final class Jwt
     /** @return array<string, mixed> */
     public static function decode(string $token, string $secret): array
     {
+        if ($secret === '') {
+            throw new RuntimeException('JWT secret cannot be empty.', 401);
+        }
+
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             throw new RuntimeException('Invalid JWT format.', 401);
         }
 
         [$headerB64, $bodyB64, $sigB64] = $parts;
+        $header = json_decode(self::b64UrlDecode($headerB64), true);
+        if (!is_array($header) || ($header['alg'] ?? '') !== 'HS256') {
+            throw new RuntimeException('Unsupported JWT algorithm.', 401);
+        }
+
         $expectedSig = self::b64UrlEncode(hash_hmac('sha256', "{$headerB64}.{$bodyB64}", $secret, true));
 
         if (!hash_equals($expectedSig, $sigB64)) {

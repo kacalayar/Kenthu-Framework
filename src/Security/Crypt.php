@@ -37,6 +37,10 @@ final class Crypt
 
     public static function decrypt(string $payload, string $secret): string
     {
+        if ($secret === '') {
+            throw new RuntimeException('Encryption key cannot be empty.');
+        }
+
         $decoded = json_decode((string) base64_decode($payload, true), true);
         if (!is_array($decoded) || !isset($decoded['iv'], $decoded['tag'], $decoded['data'])) {
             throw new RuntimeException('Invalid encrypted payload.');

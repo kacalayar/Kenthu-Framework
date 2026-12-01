@@ -12,10 +12,28 @@ final class Session
     public function start(): void
     {
         if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
             session_start([
                 'cookie_httponly' => true,
                 'cookie_samesite' => 'Lax',
+                'cookie_secure' => $isHttps,
             ]);
+        }
+    }
+
+    public function regenerate(): void
+    {
+        $this->start();
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            session_regenerate_id(true);
+        }
+    }
+
+    public function destroy(): void
+    {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
         }
     }
 

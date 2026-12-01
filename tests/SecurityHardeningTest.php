@@ -13,6 +13,7 @@ use Kenthu\Http\DebugBarMiddleware;
 use Kenthu\Http\HttpClient;
 use Kenthu\Http\Request;
 use Kenthu\Http\Response;
+use Kenthu\Security\Crypt;
 use Modules\Telescope\Module as TelescopeModule;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -104,5 +105,29 @@ final class SecurityHardeningTest extends TestCase
                 );
             }
         }
+    }
+
+    public function testJwtAndCryptRejectEmptySecretAndWrongAlgorithm(): void
+    {
+        $forgedWithEmpty = base64_encode('{"alg":"HS256","typ":"JWT"}') . '.' . base64_encode('{"sub":"1"}') . '.sig';
+        try {
+            Jwt::decode($forgedWithEmpty, '');
+            $this->fail('Expected empty JWT secret rejection.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('empty', $e->getMessage());
+        }
+
+        $wrongAlg = rtrim(strtr(base64_encode('{"alg":"none","typ":"JWT"}'), '+/', '-_'), '=')
+            . '.' . rtrim(strtr(base64_encode('{"sub":"1"}'), '+/', '-_'), '=');
+        $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $wrongAlg, 'secret', true)), '+/', '-_'), '=');
+        try {
+            Jwt::decode("{$wrongAlg}.{$sig}", 'secret');
+            $this->fail('Expected unsupported JWT algorithm rejection.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('algorithm', $e->getMessage());
+        }
+
+        $this->expectException(RuntimeException::class);
+        Crypt::decrypt('payload', '');
     }
 }
