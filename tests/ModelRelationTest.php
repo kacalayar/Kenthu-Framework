@@ -104,10 +104,11 @@ final class ModelRelationTest extends TestCase
         $this->assertArrayNotHasKey('password', $arr);
         $this->assertSame('a@b.test', $arr['email']);
 
-        // Soft delete hides from default query, visible via withTrashed()
+        // Soft delete hides from default query, visible via withTrashed() & onlyTrashed()
         $this->assertTrue($acc->delete());
         $this->assertNull(TestAccount::find($acc->id));
         $this->assertNotNull(TestAccount::withTrashed()->where('id', '=', $acc->id)->first());
+        $this->assertCount(1, TestAccount::onlyTrashed()->get());
 
         // Restore brings it back, forceDelete removes permanently
         $this->assertTrue($acc->restore());

@@ -72,6 +72,14 @@ abstract class Model implements JsonSerializable
         return new ModelQuery(static::class, self::connection()->table(static::tableName()));
     }
 
+    public static function onlyTrashed(): ModelQuery
+    {
+        return new ModelQuery(
+            static::class,
+            self::connection()->table(static::tableName())->whereNotNull('deleted_at')
+        );
+    }
+
     public static function find(int|string $id): ?static
     {
         return static::query()->where(static::$primaryKey, '=', $id)->first();
