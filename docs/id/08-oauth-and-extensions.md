@@ -43,3 +43,11 @@ $userRes = $client->get('https://api.github.com/user', [
 ```
 
 4. Terbitkan JWT stateless lewat `Kenthu\Auth\Jwt::encode()` atau simpan ID user di `Session`.
+
+## Checklist Keamanan Reset Password
+
+Saat mengimplementasikan `/forgot-password` dan `/reset-password` di dalam modul:
+1. **Cegah Enumeration**: Selalu kembalikan pesan `200 OK` yang seragam dan kirim email lewat `Queue::push()` agar waktu respons tidak membocorkan email terdaftar.
+2. **Token Sekali Pakai (Single-Use)**: `SignedUrl` bersifat stateless (bukan sekali pakai). Simpan `hash('sha256', $token)` dengan TTL singkat (15–60 menit) di DB/Cache dan hapus segera setelah password di-reset untuk mencegah replay.
+3. **Rate Limit**: Pasang `RateLimitMiddleware` pada kedua endpoint tersebut.
+4. **Hash Password**: Selalu gunakan `Kenthu\Security\Hash::make()`.
